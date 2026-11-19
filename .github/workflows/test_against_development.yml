@@ -45,7 +45,7 @@ jobs:
           path: napari
           repository: napari/napari
           persist-credentials: 'false'
-          ref: refs/pull/9555/head
+          ref: main
           fetch-depth: 0
 
       - name: Disable ptrace security restrictions
