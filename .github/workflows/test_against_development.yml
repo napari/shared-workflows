@@ -74,7 +74,7 @@ jobs:
             project/pyproject.toml
 
       - name: Install tox
-        run: pip install tox tox-gh-actions tox-min-req tox-uv
+        run: pip install -r napari/resources/requirements_tox.txt
       - name: run tox
         run: |
           cd napari
