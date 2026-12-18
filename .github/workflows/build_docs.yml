@@ -65,14 +65,30 @@ jobs:
           version: "latest"
           python-version: ${{ inputs.python_version }}
           activate-environment: true
-      - name: Cache pooch downloads
+          # Key the uv cache only on the files that define this install. The default glob hashes
+          # every requirements/constraints file in both checkouts, so unrelated constraint bumps
+          # created a new multi-GB cache entry.
+          cache-dependency-glob: |
+            napari/pyproject.toml
+            napari/resources/constraints/constraints_py${{ inputs.python_version }}_docs.txt
+      # Example and notebook data (~1 GB). The key changes only when the examples or the
+      # data helpers change; restore-keys lets a new key start from the previous entry, so
+      # only the new files get downloaded. A fixed key could never be updated once saved.
+      # slimfast/slim run no examples or notebooks, so restoring the data would only cost time.
+      - name: Cache example data downloads
+        if: ${{ inputs.make_target != 'slimfast' && inputs.make_target != 'slim' }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ${{ github.workspace }}/.cache/scikit-image
-            ${{ github.workspace }}/.cache/napari-*
+            ${{ github.workspace }}/.cache/napari*
             ${{ github.workspace }}/.cache/pooch
-          key: pooch
+            ${{ github.workspace }}/.cache/xarray_tutorial_data
+            ~/nilearn_data
+            ~/Desktop/napari-docs-build
+          key: docs-data-v1-${{ hashFiles('napari/examples/**', 'napari/src/napari/utils/_examples_data.py', 'docs/docs/_scripts/prefetch_data.py') }}
+          restore-keys: |
+            docs-data-v1-
       - name: Setup headless display
         uses: pyvista/setup-headless-display-action@10e6efb97af3cd1523828f0e22c39f0e4567f3e4 # v5.2.0
         with:
@@ -84,6 +100,9 @@ jobs:
           uv pip install "napari/[pyqt6]" --group napari/pyproject.toml:docs
         env:
           UV_CONSTRAINT: ${{ github.workspace }}/napari/resources/constraints/constraints_py${{ inputs.python_version }}_docs.txt
+          # CPU-only torch (pulled in by the gallery dependencies). The default CUDA build adds
+          # ~15 nvidia-* packages and triton, and made the uv cache ~3 GB.
+          UV_TORCH_BACKEND: cpu
       - name: Test import
         run: |
           python -c 'import napari; print(napari.__version__)'
